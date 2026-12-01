@@ -177,7 +177,7 @@ async function loadOSM() {
     let js = null;
     for (const url of OVERPASS) {
       try {
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(20000) });
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(12000) });
         if (res.ok) { js = await res.json(); break; }
       } catch {}
     }
@@ -312,6 +312,7 @@ async function refresh() {
 let mt;
 map.on("moveend", () => {
   const c = map.getCenter(); ls.set("ps_view", { lat: c.lat, lng: c.lng, zoom: map.getZoom() });
+  draw();
   clearTimeout(mt); mt = setTimeout(refresh, 400);
 });
 
