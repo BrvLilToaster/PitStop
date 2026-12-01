@@ -8,6 +8,9 @@ window.PITSTOP_CONFIG = {
   // Optional: a Google Maps JavaScript API key. Blank = free OpenStreetMap map.
   // Google Cloud console -> APIs & Services -> Credentials. Restrict it to your site's address.
   GOOGLE_MAPS_KEY: "",
+  // Used on the monthly Top 10 pages.
+  SITE_URL: "https://brvliltoaster.github.io/PitStop/",
+  CITY: "Vancouver",
   // Where the map opens before GPS kicks in (downtown Vancouver).
   START: { lat: 49.2827, lng: -123.1207, zoom: 14 }
 };

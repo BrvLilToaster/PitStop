@@ -12,6 +12,13 @@ const ACCESS = {
   code: "Code / key needed"
 };
 const BEST = { quick: "Quick pee", sit: "Sit-down", both: "Both" };
+const TAGS = { peaceful: "Peaceful", view: "Great view", design: "Cool design", backcountry: "Backcountry" };
+const COLLECTIONS = [
+  { key: "peaceful", title: "Most serene", blurb: "Quiet park spots where you can actually breathe.", tags: ["peaceful"] },
+  { key: "view", title: "Outhouses with a view", blurb: "Backcountry thrones and loos with a vista.", tags: ["view", "backcountry"] },
+  { key: "design", title: "Cool architecture", blurb: "Funky, modern and downright fancy washrooms.", tags: ["design"] }
+];
+const tagCount = (s, keys) => keys.reduce((a, k) => a + ((s && s[k]) || 0), 0);
 
 /* ---------- storage ---------- */
 const ls = {
@@ -22,7 +29,7 @@ let favs = new Set(ls.get("ps_favs", []));
 const saveFavs = () => ls.set("ps_favs", [...favs]);
 
 function summarize(rs) {
-  const s = { n: rs.length, clean: 0, privacy: 0, vibes: 0, quick: 0, sit: 0, yes: 0, no: 0 };
+  const s = { n: rs.length, clean: 0, privacy: 0, vibes: 0, quick: 0, sit: 0, yes: 0, no: 0, peaceful: 0, view: 0, design: 0, backcountry: 0 };
   if (!rs.length) return s;
   for (const r of rs) {
     s.clean += r.clean; s.privacy += r.privacy; s.vibes += r.vibes;
@@ -30,6 +37,7 @@ function summarize(rs) {
     if (r.best_for === "sit" || r.best_for === "both") s.sit++;
     if (r.let_in === true) s.yes++;
     if (r.let_in === false) s.no++;
+    for (const t of r.tags || []) if (t in TAGS) s[t]++;
   }
   s.clean /= s.n; s.privacy /= s.n; s.vibes /= s.n;
   return s;
@@ -55,9 +63,17 @@ const localStore = {
   },
   async saveRating(r) {
     const all = ls.get("ps_ratings", []); all.push(r); ls.set("ps_ratings", all);
+  },
+  async spot(id) { return ls.get("ps_spots", []).find(p => p.id === id) || null; },
+  async board() {
+    const rs = ls.get("ps_ratings", []);
+    return ls.get("ps_spots", []).map(p => ({ spot: p, s: summarize(rs.filter(r => r.spot_id === p.id)) }))
+      .filter(x => x.s.n || x.spot.featured);
   }
 };
 
+const fromRow = r => ({ n: r.n || 0, clean: +r.clean || 0, privacy: +r.privacy || 0, vibes: +r.vibes || 0, quick: r.quick || 0, sit: r.sit || 0, yes: r.let_in_yes || 0, no: r.let_in_no || 0,
+  peaceful: r.peaceful || 0, view: r.view_tags || 0, design: r.design || 0, backcountry: r.backcountry || 0 });
 function supaStore(sb) {
   return {
     name: "Shared with everyone",
@@ -73,7 +89,7 @@ function supaStore(sb) {
       for (let i = 0; i < ids.length; i += 150) {
         const { data, error } = await sb.from("spot_scores").select("*").in("spot_id", ids.slice(i, i + 150));
         if (error) throw error;
-        for (const r of data) out[r.spot_id] = { n: r.n, clean: +r.clean, privacy: +r.privacy, vibes: +r.vibes, quick: r.quick, sit: r.sit, yes: r.let_in_yes, no: r.let_in_no };
+        for (const r of data) out[r.spot_id] = fromRow(r);
       }
       return out;
     },
@@ -92,6 +108,15 @@ function supaStore(sb) {
     async saveRating(r) {
       const { error } = await sb.from("ratings").insert(r);
       if (error) throw error;
+    },
+    async spot(id) {
+      const { data } = await sb.from("spots").select("*").eq("id", id).maybeSingle();
+      return data;
+    },
+    async board() {
+      const { data, error } = await sb.from("spot_board").select("*").limit(1000);
+      if (error) throw error;
+      return data.map(r => ({ spot: r, s: fromRow(r) }));
     }
   };
 }
@@ -100,7 +125,6 @@ let store = localStore;
 if (CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase) {
   store = supaStore(window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY));
 }
-$("#mode").textContent = store.name;
 
 /* ---------- map ---------- */
 const start = CFG.START || { lat: 49.2827, lng: -123.1207, zoom: 14 };
@@ -294,10 +318,13 @@ async function openSpot(id) {
     `<span class="tag o">${esc(ACCESS[p.access] || "")}</span>`,
     p.truck ? `<span class="tag">Truck parking</span>` : "",
     p.boots ? `<span class="tag">Work boots OK</span>` : "",
+    ...Object.keys(TAGS).filter(k => s[k]).map(k => `<span class="tag">${TAGS[k]} ×${s[k]}</span>`),
     p.source === "osm" ? `<span class="tag">From OpenStreetMap</span>` : ""
   ].join("");
   openSheet(`
     <div class="shead"><h2>${esc(p.name)}</h2><button class="x" data-close aria-label="Close">×</button></div>
+    ${top10.has(id) ? `<div class="rank"><span>#${top10.get(id)}</span>Ranked #${top10.get(id)} in this month's Top 10 for your #2</div>` : ""}
+    ${p.featured ? `<div class="pick"><b>Pit Stop pick</b>${esc(p.featured)}</div>` : ""}
     <div class="tags">${tags}</div>
     ${p.access_note ? `<div class="muted">${esc(p.access_note)}</div>` : ""}
     ${p.hours ? `<div class="muted">Hours: ${esc(p.hours)}</div>` : ""}
@@ -336,6 +363,11 @@ function seg(name, opts, val) {
 function wireSegs(root, state) {
   root.querySelectorAll(".seg").forEach(g => g.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
+    if (g.classList.contains("multi")) {
+      b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+      state[g.dataset.name] = [...g.querySelectorAll('[aria-pressed="true"]')].map(x => x.dataset.v);
+      return;
+    }
     g.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
     state[g.dataset.name] = b.dataset.v;
   }));
@@ -352,6 +384,8 @@ function rateForm(p) {
       <label class="f">Privacy</label>${seg("privacy", five)}
       <label class="f">Vibes</label>${seg("vibes", five)}
       <label class="f">Best for</label>${seg("best_for", [["quick", "Quick pee"], ["sit", "Sit-down"], ["both", "Both"]])}
+      <label class="f">Worth the trip? <span class="muted">(pick any)</span></label>
+      <div class="seg multi" data-name="tags">${Object.entries(TAGS).map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="false">${l}</button>`).join("")}</div>
       ${pub ? "" : `<label class="f">Did they let you use it?</label>${seg("let_in", [["yes", "Yes"], ["no", "No"], ["na", "Didn't ask"]])}`}
       <label class="f" for="rc">Tips for the crew <span class="muted">(optional)</span></label>
       <textarea id="rc" maxlength="400" placeholder="Ask the front counter for the key. Second stall is the good one."></textarea>
@@ -366,6 +400,7 @@ function rateForm(p) {
     const r = {
       id: uid(), spot_id: p.id, clean: +st.clean, privacy: +st.privacy, vibes: +st.vibes, best_for: st.best_for,
       let_in: st.let_in === "yes" ? true : st.let_in === "no" ? false : null,
+      tags: (st.tags || []).filter(t => t in TAGS),
       comment: $("#rc").value.trim().slice(0, 400) || null, created_at: new Date().toISOString()
     };
     try {
@@ -449,8 +484,51 @@ function showCode() {
 }
 $("#codeBtn").onclick = showCode;
 
+/* ---------- featured ---------- */
+const top10 = new Map();
+fetch("top10/current.json").then(r => r.ok ? r.json() : null).then(j => {
+  if (j && Array.isArray(j.ids)) j.ids.forEach((id, i) => top10.set(String(id), i + 1));
+}).catch(() => {});
+const avg = s => s && s.n ? (s.clean + s.privacy + s.vibes) / 3 : 0;
+function ranked(list, tags) {
+  return list.filter(x => tagCount(x.s, tags) > 0)
+    .sort((a, b) => tagCount(b.s, tags) - tagCount(a.s, tags) || avg(b.s) - avg(a.s)).slice(0, 5);
+}
+function item(x, i) {
+  const p = x.spot, o = avg(x.s);
+  return `<button class="fi" data-go="${esc(p.id)}"><span class="fn">${i + 1}</span><span><b>${esc(p.name)}</b>
+    <span class="muted">${o ? o.toFixed(1) + " avg" : "Not rated yet"}${x.s.n ? ` · ${x.s.n} rating${x.s.n === 1 ? "" : "s"}` : ""}</span></span></button>`;
+}
+async function showFeatured() {
+  openSheet(`<div class="shead"><h2>Featured</h2><button class="x" data-close aria-label="Close">×</button></div><div id="feat" class="muted">Loading…</div>`);
+  let list = [];
+  try { list = await store.board(); } catch { $("#feat").textContent = "Couldn't load featured spots."; return; }
+  for (const x of list) { if (!spots.has(x.spot.id)) spots.set(x.spot.id, x.spot); scores[x.spot.id] = x.s; }
+  const picks = list.filter(x => x.spot.featured);
+  const sec = (title, blurb, rows) => `<h3>${title}</h3><p class="muted" style="margin:0 0 6px">${blurb}</p>` +
+    (rows.length ? rows.map(item).join("") : `<p class="muted">Nothing tagged yet. Tag spots when you rate them to fill this list.</p>`);
+  const box = $("#feat"); if (!box) return;
+  box.classList.remove("muted");
+  box.innerHTML = `<a class="top10" href="top10/">This month's Top 10 <span>→</span></a>` +
+    (picks.length ? sec("Pit Stop picks", "Hand-picked favourites.", picks.slice(0, 10)) : "") +
+    COLLECTIONS.map(c => sec(c.title, c.blurb, ranked(list, c.tags))).join("") +
+    `<p class="muted" style="margin-top:14px">${esc(store.name)}.</p>`;
+  box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => goTo(b.dataset.go));
+}
+async function goTo(id) {
+  let p = spots.get(id);
+  if (!p) { try { p = await store.spot(id); } catch {} if (p) spots.set(id, p); }
+  if (!p) { status("Couldn't find that spot"); return; }
+  map.setView([p.lat, p.lng], Math.max(map.getZoom(), 16));
+  if (!scores[id]) Object.assign(scores, await store.summaries([id]).catch(() => ({})));
+  draw(); openSpot(id);
+}
+$("#featBtn").onclick = showFeatured;
+
 /* ---------- go ---------- */
 refresh();
 if (!last) locate(true);
-if (!ls.get("ps_seen_code", false)) showCode();
+const deep = decodeURIComponent(location.hash.slice(1));
+if (deep.startsWith("s-")) goTo(deep.slice(2));
+else if (!ls.get("ps_seen_code", false)) showCode();
 }

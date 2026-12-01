@@ -5,6 +5,12 @@ A map of washrooms rated by people who work outside: public toilets from OpenStr
 ## The Pit Stop code
 New users see a short code of conduct (leave it clean, mind the mud, ask first and say thanks, customers come first, report problems, respect business rules, rate the washroom not the people). It can be reopened from **The code** button, and business spots show a reminder. Edit the wording in the `CODE` list in `app.js`.
 
+## Featured spots and the monthly Top 10
+- **Tags:** when rating, people can tag a spot Peaceful, Great view, Cool design or Backcountry. The **Featured** button lists the top-tagged spots in each collection.
+- **Your picks:** in Supabase → Table Editor → `spots`, type a short blurb in the `featured` column to make a spot a "Pit Stop pick". Clear it to remove it. People using the app can't set this.
+- **Monthly Top 10:** on the 1st of each month, a GitHub Action (`.github/workflows/top10.yml`) runs `scripts/build-top10.mjs`. It writes a fresh page to `top10/` with a rotating theme (overall, most serene, outhouses with a view, cool design), keeps past months as an archive, and updates `sitemap.xml`. Spots on the list get a "Ranked #N in this month's Top 10 for your #2" badge. Run it any time from the repo's **Actions** tab → Monthly Top 10 → **Run workflow**.
+- **Search engines:** once the site is live, add it to Google Search Console and submit `sitemap.xml`.
+
 ## Put it online (free, about 5 minutes)
 1. Unzip the folder.
 2. Go to **app.netlify.com/drop** on a computer and drag the folder onto the page.

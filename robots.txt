@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://brvliltoaster.github.io/PitStop/sitemap.xml

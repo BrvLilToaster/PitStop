@@ -29,7 +29,18 @@ create table if not exists ratings (
 );
 create index if not exists ratings_spot on ratings (spot_id, created_at desc);
 
-create or replace view spot_scores with (security_invoker = on) as
+-- Featured: rating tags and your own picks. Safe to re-run on an existing database.
+alter table ratings add column if not exists tags text[] not null default '{}';
+alter table ratings drop constraint if exists ratings_tags_ok;
+alter table ratings add constraint ratings_tags_ok
+  check (tags <@ array['peaceful','view','design','backcountry']::text[]);
+-- To make a spot a "Pit Stop pick", type a short blurb in this column
+-- in Supabase -> Table Editor -> spots. Clear it to un-feature the spot.
+alter table spots add column if not exists featured text check (char_length(featured) <= 200);
+
+drop view if exists spot_board;
+drop view if exists spot_scores;
+create view spot_scores with (security_invoker = on) as
 select spot_id,
        count(*)::int                                   as n,
        round(avg(clean)::numeric, 2)                   as clean,
@@ -38,8 +49,19 @@ select spot_id,
        count(*) filter (where best_for in ('quick','both'))::int as quick,
        count(*) filter (where best_for in ('sit','both'))::int   as sit,
        count(*) filter (where let_in)::int             as let_in_yes,
-       count(*) filter (where let_in = false)::int     as let_in_no
+       count(*) filter (where let_in = false)::int     as let_in_no,
+       count(*) filter (where 'peaceful'    = any(tags))::int as peaceful,
+       count(*) filter (where 'view'        = any(tags))::int as view_tags,
+       count(*) filter (where 'design'      = any(tags))::int as design,
+       count(*) filter (where 'backcountry' = any(tags))::int as backcountry
 from ratings group by spot_id;
+
+-- Every rated or featured spot with its scores: feeds the Featured screen and the Top 10 pages.
+create or replace view spot_board with (security_invoker = on) as
+select s.*, coalesce(sc.n, 0) as n, sc.clean, sc.privacy, sc.vibes, sc.quick, sc.sit,
+       sc.let_in_yes, sc.let_in_no, sc.peaceful, sc.view_tags, sc.design, sc.backcountry
+from spots s left join spot_scores sc on sc.spot_id = s.id
+where sc.n > 0 or s.featured is not null;
 
 -- Anyone can read and add. Nobody can edit or delete from the app
 -- (you can still clean up spam in the Supabase dashboard).
@@ -50,7 +72,8 @@ drop policy if exists "add spots" on spots;
 drop policy if exists "read ratings" on ratings;
 drop policy if exists "add ratings" on ratings;
 create policy "read spots"   on spots   for select using (true);
-create policy "add spots"    on spots   for insert with check (true);
+-- New spots can't arrive already featured: only you set that, in the dashboard.
+create policy "add spots"    on spots   for insert with check (featured is null);
 create policy "read ratings" on ratings for select using (true);
 create policy "add ratings"  on ratings for insert with check (true);
-grant select on spot_scores to anon, authenticated;
+grant select on spot_scores, spot_board to anon, authenticated;
