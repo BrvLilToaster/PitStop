@@ -1,0 +1,35 @@
+# Pit Stop
+
+A map of washrooms rated by people who work outside: public toilets from OpenStreetMap, plus businesses crews know will let you in. Ratings cover cleanliness, privacy, vibes, quick pee vs. sit-down, and whether they actually let you in.
+
+## Put it online (free, about 5 minutes)
+1. Unzip the folder.
+2. Go to **app.netlify.com/drop** on a computer and drag the folder onto the page.
+3. Open the link it gives you on your phone, then use **Share → Add to Home Screen** (iPhone) or **⋮ → Add to Home screen** (Android). It opens full-screen like an app.
+
+GitHub Pages and Cloudflare Pages work too. It must be served over https, or phone GPS won't work.
+
+## Turn on shared ratings (free Supabase)
+Without this, spots and ratings stay on each phone.
+1. Make a free project at supabase.com.
+2. Open **SQL Editor**, paste in `supabase.sql`, and press **Run**.
+3. Under **Project Settings → API**, copy the Project URL and the `anon` public key into `config.js`.
+4. Upload the folder again.
+
+## Use Google Maps instead (optional)
+1. In the Google Cloud console, open your existing project, enable **Maps JavaScript API**, and create a **new API key** under Credentials.
+2. Restrict the key: Application restrictions → Websites → add your site, e.g. `https://your-site.netlify.app/*`. API restrictions → Maps JavaScript API only.
+3. Under Quotas, cap map loads (e.g. 300 a day) so you stay in the free 10,000 a month.
+4. Paste the key into `GOOGLE_MAPS_KEY` in `config.js` and upload the folder again.
+If the key is blank or doesn't work, the app falls back to the free OpenStreetMap map.
+
+## Files
+- `index.html`: layout and styles
+- `app.js`: map, filters, adding and rating spots
+- `config.js`: your Supabase keys and the starting map spot
+- `supabase.sql`: database tables, scores view, and access rules
+
+## Before a wide launch
+- Anyone can add spots and ratings, with no sign-in. Fine for you and your crew; add Supabase sign-in before going public, to stop spam.
+- Map tiles come from OpenStreetMap's free servers, which are meant for light use. With real traffic, switch to MapTiler or Stadia Maps (both have free tiers).
+- Public toilet data comes live from the Overpass API (OpenStreetMap).

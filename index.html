@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pit Stop</title>
+<meta name="theme-color" content="#1f3d2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: work-truck practical, a little cheeky. IDEA: a hi-vis job-site sign on a map.
+   PICTURE: the map, full screen. COLOUR: forest green, white, safety orange.
+   TYPE: Barlow Condensed signage + Barlow. LAYOUT: map, chip bar, bottom sheet. */
+:root{color-scheme:light dark;
+ --g:#1f3d2b;--g2:#2f5a40;--o:#ff6b00;--amb:#e0a100;--grey:#7c8a80;
+ --bg:light-dark(#ffffff,#141a16);--bg2:light-dark(#f1f3ef,#1f2621);--ink:light-dark(#16201a,#eef2ee);--mut:light-dark(#5d6a61,#9faba3);--line:light-dark(#dfe4dd,#2e3830)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+#map{position:fixed;inset:0;z-index:0;background:#dde3da}
+header{position:fixed;top:0;left:0;right:0;z-index:500;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;background:var(--g);color:#fff;box-shadow:0 2px 10px #0004}
+.top{display:flex;align-items:center;gap:10px}
+h1{font:700 26px/1 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.3px;flex:1}
+h1 b{color:var(--o)}
+.mode{font-size:12px;opacity:.8;white-space:nowrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1.5px solid #ffffff55;background:transparent;color:#fff;border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;min-height:36px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--o);border-color:var(--o)}
+.fab{position:fixed;z-index:500;right:14px;width:56px;height:56px;border-radius:50%;border:0;display:grid;place-items:center;box-shadow:0 4px 14px #0005;cursor:pointer}
+#addBtn{bottom:calc(env(safe-area-inset-bottom) + 20px);background:var(--o);color:#fff;font-size:32px;line-height:1}
+#locBtn{bottom:calc(env(safe-area-inset-bottom) + 86px);background:var(--bg);color:var(--g)}
+:root[data-theme=dark] #locBtn{color:#fff}
+#status{position:fixed;z-index:500;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 104px);background:#000c;color:#fff;font-size:13px;padding:6px 12px;border-radius:99px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+#status.on{opacity:1}
+#cross{position:fixed;z-index:450;left:50%;top:50%;width:0;height:0;display:none}
+#cross svg{position:absolute;left:-18px;top:-44px}
+#placeBar{position:fixed;z-index:600;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);border-radius:14px;padding:12px;box-shadow:0 6px 24px #0006;display:none}
+#placeBar p{margin:0 0 10px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer;background:var(--bg2)}
+.btn.pri{background:var(--o);color:#fff}
+a.btn{color:var(--ink)}
+.btn.g{background:var(--g);color:#fff}
+.btn:focus-visible,.chip:focus-visible,.seg button:focus-visible,.fab:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+#sheet{position:fixed;z-index:700;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -6px 30px #0005;transform:translateY(105%);transition:transform .25s ease;padding:8px 16px calc(env(safe-area-inset-bottom) + 20px)}
+#sheet.open{transform:none}
+@media(min-width:760px){#sheet{left:auto;right:14px;bottom:14px;width:420px;border-radius:18px;max-height:calc(100vh - 140px)}}
+@media(prefers-reduced-motion:reduce){#sheet,#status{transition:none}}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 8px}
+.shead{display:flex;align-items:flex-start;gap:8px}
+.shead h2{font:700 26px/1.05 "Barlow Condensed",sans-serif;margin:4px 0 2px;flex:1;text-wrap:balance}
+.x{border:0;background:var(--bg2);border-radius:50%;width:40px;height:40px;font-size:20px;cursor:pointer;flex:none}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.tag{font-size:13px;font-weight:600;padding:3px 9px;border-radius:6px;background:var(--bg2)}
+.tag.o{background:#ff6b0022;color:light-dark(#b84a00,#ff9a52)}
+.tag.gr{background:#2f5a4022;color:light-dark(#1f3d2b,#8fd0a6)}
+.scores{display:grid;gap:8px;margin:10px 0}
+.sc{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.4em;align-items:center;gap:8px;font-size:15px}
+.bar{height:10px;border-radius:9px;background:var(--bg2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--o);border-radius:9px}
+.sc b{text-align:right;font-variant-numeric:tabular-nums}
+.muted{color:var(--mut);font-size:14px}
+.split{display:flex;gap:10px;margin:8px 0}
+.split div{flex:1;background:var(--bg2);border-radius:10px;padding:8px 10px}
+.split strong{display:block;font:700 22px/1 "Barlow Condensed",sans-serif}
+h3{font:700 18px/1.2 "Barlow Condensed",sans-serif;margin:16px 0 6px;letter-spacing:.2px}
+.rev{border-top:1px solid var(--line);padding:8px 0;font-size:15px}
+.rev .meta{font-size:13px;color:var(--mut)}
+label.f{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],textarea,select{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);min-height:44px}
+textarea{min-height:80px;resize:vertical}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-width:44px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;cursor:pointer;padding:6px 8px}
+.seg button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:600;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--o)}
+.err{color:#d33;font-weight:600;font-size:14px;min-height:1em;margin-top:8px}
+.pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2.5px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center}
+.pin span{transform:rotate(45deg);color:#fff;font:700 13px/1 Barlow,sans-serif}
+.pin.sm{width:22px;height:22px;opacity:.85}
+.leaflet-control-attribution{font-size:10px}
+.leaflet-top{top:calc(env(safe-area-inset-top) + 104px)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>PIT <b>STOP</b></h1><span class="mode" id="mode"></span></div>
+  <div class="chips" id="chips" role="toolbar" aria-label="Filters">
+    <button class="chip" data-f="public" aria-pressed="false">Public</button>
+    <button class="chip" data-f="letin" aria-pressed="false">They'll let you in</button>
+    <button class="chip" data-f="quick" aria-pressed="false">Quick pee</button>
+    <button class="chip" data-f="sit" aria-pressed="false">Sit-down</button>
+    <button class="chip" data-f="clean" aria-pressed="false">Clean (4+)</button>
+    <button class="chip" data-f="truck" aria-pressed="false">Truck parking</button>
+    <button class="chip" data-f="saved" aria-pressed="false">Saved</button>
+  </div>
+</header>
+<div id="map" aria-label="Map of washrooms"></div>
+<div id="status" role="status"></div>
+<div id="cross" aria-hidden="true"><svg width="36" height="46" viewBox="0 0 36 46"><path d="M18 45C18 45 3 26 3 17a15 15 0 0 1 30 0c0 9-15 28-15 28z" fill="#ff6b00" stroke="#fff" stroke-width="3"/><circle cx="18" cy="17" r="5.5" fill="#fff"/></svg></div>
+<button class="fab" id="locBtn" aria-label="Go to my location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+<button class="fab" id="addBtn" aria-label="Add a washroom">+</button>
+<div id="placeBar"><p>Move the map so the pin sits on the washroom.</p><div class="row"><button class="btn pri" id="placeOk">Put it here</button><button class="btn" id="placeCancel">Cancel</button></div></div>
+<section id="sheet" aria-live="polite"></section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.gridlayer.googlemutant@0.14.1/dist/Leaflet.GoogleMutant.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
