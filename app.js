@@ -498,11 +498,11 @@ function startPlace() {
   closeSheet();
   if (map.getZoom() < 16) map.setZoom(17);
   $("#cross").style.display = "block"; $("#placeBar").style.display = "block";
-  $("#addBtn").style.display = "none"; $("#locBtn").style.display = "none"; $("#sosBtn").style.display = "none";
+  $("#addBtn").style.display = "none"; $("#locBtn").style.display = "none";
 }
 function endPlace() {
   $("#cross").style.display = "none"; $("#placeBar").style.display = "none";
-  $("#addBtn").style.display = ""; $("#locBtn").style.display = ""; $("#sosBtn").style.display = "";
+  $("#addBtn").style.display = ""; $("#locBtn").style.display = "";
 }
 $("#addBtn").onclick = startPlace;
 $("#placeCancel").onclick = endPlace;
