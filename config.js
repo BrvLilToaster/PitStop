@@ -7,7 +7,7 @@ window.PITSTOP_CONFIG = {
   SUPABASE_ANON_KEY: "",
   // Optional: a Google Maps JavaScript API key. Blank = free OpenStreetMap map.
   // Google Cloud console -> APIs & Services -> Credentials. Restrict it to your site's address.
-  GOOGLE_MAPS_KEY: "",
+  GOOGLE_MAPS_KEY: "AIzaSyDfIP4Ge71SGr8cP0HROuCzpQL5rpKVjZ0",
   // Used on the monthly Top 10 pages.
   SITE_URL: "https://brvliltoaster.github.io/PitStop/",
   CITY: "Vancouver",
