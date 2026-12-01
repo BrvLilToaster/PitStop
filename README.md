@@ -2,6 +2,9 @@
 
 A map of washrooms rated by people who work outside: public toilets from OpenStreetMap, plus businesses crews know will let you in. Ratings cover cleanliness, privacy, vibes, quick pee vs. sit-down, and whether they actually let you in.
 
+## The Pit Stop code
+New users see a short code of conduct (leave it clean, mind the mud, ask first and say thanks, customers come first, report problems, respect business rules, rate the washroom not the people). It can be reopened from **The code** button, and business spots show a reminder. Edit the wording in the `CODE` list in `app.js`.
+
 ## Put it online (free, about 5 minutes)
 1. Unzip the folder.
 2. Go to **app.netlify.com/drop** on a computer and drag the folder onto the page.

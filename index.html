@@ -31,6 +31,13 @@ header{position:fixed;top:0;left:0;right:0;z-index:500;padding:calc(env(safe-are
 h1{font:700 26px/1 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.3px;flex:1}
 h1 b{color:var(--o)}
 .mode{font-size:12px;opacity:.8;white-space:nowrap}
+.codeBtn{border:1.5px solid #ffffff55;background:transparent;color:#fff;border-radius:99px;padding:4px 12px;min-height:36px;font-weight:600;font-size:14px;cursor:pointer;flex:none}
+.codeBtn:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.code{margin:6px 0 4px;padding:0;list-style:none;counter-reset:c}
+.code li{counter-increment:c;position:relative;padding:8px 0 8px 40px;border-top:1px solid var(--line)}
+.code li::before{content:counter(c);position:absolute;left:0;top:9px;width:28px;height:28px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font:700 15px/1 "Barlow Condensed",sans-serif}
+.code b{display:block}
+.note{background:#ff6b0018;border-left:4px solid var(--o);border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
 .chips{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1.5px solid #ffffff55;background:transparent;color:#fff;border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;min-height:36px;cursor:pointer}
@@ -95,7 +102,7 @@ textarea{min-height:80px;resize:vertical}
 </head>
 <body>
 <header>
-  <div class="top"><h1>PIT <b>STOP</b></h1><span class="mode" id="mode"></span></div>
+  <div class="top"><h1>PIT <b>STOP</b></h1><span class="mode" id="mode"></span><button class="codeBtn" id="codeBtn">The code</button></div>
   <div class="chips" id="chips" role="toolbar" aria-label="Filters">
     <button class="chip" data-f="public" aria-pressed="false">Public</button>
     <button class="chip" data-f="letin" aria-pressed="false">They'll let you in</button>

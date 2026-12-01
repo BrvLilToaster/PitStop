@@ -174,7 +174,7 @@ async function loadOSM() {
       });
     }
     loaded.push(b);
-    status(`${js.elements.length} public washrooms nearby`);
+    status(`${js.elements.length} public washroom${js.elements.length === 1 ? "" : "s"} nearby`);
   } catch (e) {
     status("Couldn't reach OpenStreetMap — showing crew spots only", 3000);
   }
@@ -301,6 +301,7 @@ async function openSpot(id) {
     <div class="tags">${tags}</div>
     ${p.access_note ? `<div class="muted">${esc(p.access_note)}</div>` : ""}
     ${p.hours ? `<div class="muted">Hours: ${esc(p.hours)}</div>` : ""}
+    ${pub ? "" : `<div class="note">This is a private business doing us a favour. Ask first, buy something if you can, and leave it spotless.</div>`}
     ${s.n ? `
       <div class="scores">${bar("Cleanliness", s.clean)}${bar("Privacy", s.privacy)}${bar("Vibes", s.vibes)}</div>
       <div class="split">
@@ -354,6 +355,7 @@ function rateForm(p) {
       ${pub ? "" : `<label class="f">Did they let you use it?</label>${seg("let_in", [["yes", "Yes"], ["no", "No"], ["na", "Didn't ask"]])}`}
       <label class="f" for="rc">Tips for the crew <span class="muted">(optional)</span></label>
       <textarea id="rc" maxlength="400" placeholder="Ask the front counter for the key. Second stall is the good one."></textarea>
+      <div class="muted" style="margin-top:4px">Keep it about the washroom. No names or photos of staff, and don't post codes a business asked you to keep private.</div>
       <div class="err" id="rerr"></div>
       <div class="row" style="margin-top:8px"><button class="btn pri" type="submit">Post rating</button><button class="btn" type="button" data-close>Cancel</button></div>
     </form>`);
@@ -426,7 +428,29 @@ function addForm(lat, lng) {
   });
 }
 
+
+/* ---------- the code ---------- */
+const CODE = [
+  ["Leave it cleaner than you found it", "Flush, wipe the seat, rinse the sink, and get your paper towel in the bin."],
+  ["Mind the mud", "Knock your boots off outside. Never wash tools, buckets or gear in the sink."],
+  ["Ask first, say thanks", "At a business, ask nicely and buy something when you can. Being friendly keeps the door open."],
+  ["Customers come first", "Be quick when it's busy. Don't camp out or take calls in there."],
+  ["Report it, don't leave it", "Out of paper or something broken? Tell the staff and mention it in your rating."],
+  ["Respect their rules", "If a business asks you not to share a door code, don't post it."],
+  ["Rate the washroom, not the people", "Keep reviews honest and about the facility. No names or photos of staff or customers."]
+];
+function showCode() {
+  openSheet(`
+    <div class="shead"><h2>The Pit Stop code</h2><button class="x" data-close aria-label="Close">×</button></div>
+    <p>These spots stay open because people treat them well. One mess or bad attitude can get a door locked for everyone.</p>
+    <ol class="code">${CODE.map(([t, d]) => `<li><b>${t}</b>${d}</li>`).join("")}</ol>
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-close>Got it</button></div>`);
+  ls.set("ps_seen_code", true);
+}
+$("#codeBtn").onclick = showCode;
+
 /* ---------- go ---------- */
 refresh();
 if (!last) locate(true);
+if (!ls.get("ps_seen_code", false)) showCode();
 }
