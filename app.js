@@ -201,7 +201,7 @@ async function loadOSM() {
       });
     }
     loaded.push(b);
-    status(`${js.elements.length} public washroom${js.elements.length === 1 ? "" : "s"} nearby`);
+    if (js.elements.length) status(`${js.elements.length} public washroom${js.elements.length === 1 ? "" : "s"} nearby`);
   } catch (e) {
     status("Couldn't reach OpenStreetMap — showing crew spots only", 3000);
   }
@@ -498,11 +498,11 @@ function startPlace() {
   closeSheet();
   if (map.getZoom() < 16) map.setZoom(17);
   $("#cross").style.display = "block"; $("#placeBar").style.display = "block";
-  $("#addBtn").style.display = "none"; $("#locBtn").style.display = "none";
+  $("#addBtn").style.display = "none"; $("#locBtn").style.display = "none"; $("#sosBtn").style.display = "none";
 }
 function endPlace() {
   $("#cross").style.display = "none"; $("#placeBar").style.display = "none";
-  $("#addBtn").style.display = ""; $("#locBtn").style.display = "";
+  $("#addBtn").style.display = ""; $("#locBtn").style.display = ""; $("#sosBtn").style.display = "";
 }
 $("#addBtn").onclick = startPlace;
 $("#placeCancel").onclick = endPlace;
@@ -610,6 +610,76 @@ async function goTo(id) {
 $("#featBtn").onclick = showFeatured;
 
 
+
+
+/* ---------- emergency button ---------- */
+const PANIC = ["Hang in there!", "Clench mode: ON", "Code brown? Stay calm.", "Breathe. Walk, don't run.", "This is not a drill!"];
+const kmBetween = (a, b) => {
+  const R = 6371, d = x => x * Math.PI / 180;
+  const h = Math.sin(d(b.lat - a.lat) / 2) ** 2 + Math.cos(d(a.lat)) * Math.cos(d(b.lat)) * Math.sin(d(b.lng - a.lng) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+function myPosition() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
+}
+async function driveTimes(from, list) {
+  // Real drive times from Google (needs the Routes API on the key); otherwise a rough estimate.
+  try {
+    if (!(window.google && google.maps && google.maps.importLibrary)) throw 0;
+    const { RouteMatrix } = await google.maps.importLibrary("routes");
+    const { matrix } = await RouteMatrix.computeRouteMatrix({
+      origins: [from], destinations: list.map(x => ({ lat: x.p.lat, lng: x.p.lng })),
+      travelMode: "DRIVING", fields: ["durationMillis", "distanceMeters", "condition"]
+    });
+    const items = matrix.rows[0].items;
+    list.forEach((x, i) => {
+      const it = items[i];
+      if (it && it.durationMillis != null) { x.min = it.durationMillis / 60000; x.km = (it.distanceMeters || 0) / 1000; x.real = true; }
+    });
+    if (list.some(x => x.real)) return true;
+  } catch {}
+  for (const x of list) { x.km = x.crow * 1.35; x.min = x.km / 30 * 60 + 0.5; x.real = false; }
+  return false;
+}
+async function emergency() {
+  openSheet(`<div class="sos"><div class="lights"><i></i><i></i></div><h2>${PANIC[Math.floor(Math.random() * PANIC.length)]}</h2>
+    <p class="muted">Finding the closest washroom…</p></div>`);
+  let me = await myPosition(), usedMap = false;
+  if (!me) { const c = map.getCenter(); me = { lat: c.lat, lng: c.lng }; usedMap = true; }
+  if (me && !usedMap) {
+    if (meMarker) meMarker.setLatLng([me.lat, me.lng]);
+    else meMarker = L.circleMarker([me.lat, me.lng], { radius: 8, color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }).addTo(map);
+  }
+  const cands = [...spots.values()].filter(p => p.lat != null)
+    .map(p => ({ p, crow: kmBetween(me, p) })).filter(x => x.crow < 6)
+    .sort((a, b) => a.crow - b.crow).slice(0, 10);
+  if (!cands.length) {
+    openSheet(`<div class="sos"><h2>Uh oh.</h2><p>No washrooms on the map near ${usedMap ? "the map centre" : "you"}. Try zooming out so more load, or find a coffee shop and ask nicely.</p>
+      <button class="btn" data-close>Close</button></div>`); return;
+  }
+  const real = await driveTimes(me, cands);
+  cands.sort((a, b) => a.min - b.min);
+  const fast = cands.filter(x => x.min <= 5).slice(0, 3);
+  const show = fast.length ? fast : cands.slice(0, 1);
+  const row = x => `<div class="hit"><span class="t">${Math.max(1, Math.round(x.min))}<small>min drive</small></span>
+    <span style="flex:1"><b>${esc(x.p.name)}</b><span class="muted">${esc(KIND[x.p.kind] || "Washroom")} · ${esc(ACCESS[x.p.access] || "")} · ${x.km.toFixed(1)} km</span></span>
+    <a class="go" href="https://www.google.com/maps/dir/?api=1&destination=${x.p.lat},${x.p.lng}&travelmode=driving" target="_blank" rel="noopener">GO!</a></div>`;
+  openSheet(`<div class="sos"><div class="lights"><i></i><i></i></div>
+    <h2>${fast.length ? "Relief is near!" : "Godspeed, friend."}</h2>
+    <p class="muted" style="margin:0 0 6px">${fast.length ? `${fast.length === 1 ? "One washroom" : fast.length + " washrooms"} under 5 minutes away` : "Nothing within 5 minutes. Here's the closest:"}</p></div>
+    ${show.map(row).join("")}
+    <p class="muted" style="margin-top:10px">${usedMap ? "Couldn't get your location, so this is from the map centre. " : ""}${real ? "Drive times from Google." : "Drive times are estimates."} Remember the code: leave it cleaner than you found it.</p>
+    <div class="row" style="margin-top:8px"><button class="btn" id="sosMap">Show on map</button><button class="btn" data-close>I'm fine now</button></div>`);
+  $("#sosMap").onclick = () => {
+    const b = L.latLngBounds([[me.lat, me.lng], ...show.map(x => [x.p.lat, x.p.lng])]);
+    closeSheet(); map.fitBounds(b.pad(0.3));
+  };
+}
+$("#sosBtn").onclick = emergency;
 
 /* ---------- go ---------- */
 refresh();
