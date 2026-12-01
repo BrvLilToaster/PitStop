@@ -4,7 +4,8 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-const KIND = { public: "Public washroom", business: "Business", portable: "Porta-potty" };
+const KIND = { public: "Public washroom", business: "Business", portable: "Porta-potty", library: "Public library" };
+const isPub = p => p.kind === "public" || p.kind === "portable" || p.kind === "library";
 const ACCESS = {
   open: "Open to anyone",
   ask: "Ask nicely",
@@ -243,6 +244,36 @@ async function loadCity() {
       for (const [k, p] of spots) if (p.source === "osm" && near(p, spot, 40)) spots.delete(k);
     }
   } catch {}
+  await loadLibraries();
+}
+
+/* Vancouver Public Library branches (City of Vancouver open data) */
+const LIB_URL = "https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/libraries/exports/json?select=name,address,urllink,geo_point_2d";
+let libsLoaded = false;
+async function loadLibraries() {
+  if (libsLoaded) return;
+  try {
+    const res = await fetch(LIB_URL, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) return;
+    const rows = await res.json();
+    libsLoaded = true;
+    for (const r of rows) {
+      const g = r.geo_point_2d;
+      if (!g || !r.name || /outreach|administration|office/i.test(r.name)) continue;
+      const spot = { lat: g.lat, lng: g.lon };
+      if ([...spots.values()].some(p => p.source !== "osm" && near(p, spot, 40))) continue;
+      const id = `vpl-${g.lat.toFixed(4)}_${g.lon.toFixed(4)}`;
+      spots.set(id, {
+        id, source: "city", ...spot,
+        name: /library/i.test(r.name) ? r.name : `${r.name} Library`,
+        kind: "library", access: "open",
+        details: ["Vancouver Public Library", r.address].filter(Boolean).join(" · "),
+        access_note: "Washrooms inside, open to anyone during library hours",
+        hours: "Library hours", truck: false, boots: false
+      });
+      for (const [k, p] of spots) if (p.source === "osm" && near(p, spot, 40)) spots.delete(k);
+    }
+  } catch {}
 }
 
 async function loadCommunity() {
@@ -258,7 +289,8 @@ async function loadCommunity() {
 
 function overall(s) { return s && s.n ? (s.clean + s.privacy + s.vibes) / 3 : null; }
 function color(p, s) {
-  if (p.kind === "public" || p.kind === "portable") return s && s.n ? "#2f7a4c" : "#7c8a80";
+  if (p.kind === "library") return s && s.n ? "#2f7a4c" : "#4a6fa5";
+  if (isPub(p)) return s && s.n ? "#2f7a4c" : "#7c8a80";
   if (p.access === "open" || p.access === "ask") return "#ff6b00";
   return "#c98f00";
 }
@@ -270,7 +302,7 @@ function letsIn(p, s) {
 function pass(p) {
   const s = scores[p.id];
   for (const f of filters) {
-    if (f === "public" && !(p.kind === "public" || p.kind === "portable")) return false;
+    if (f === "public" && !isPub(p)) return false;
     if (f === "letin" && !letsIn(p, s)) return false;
     if (f === "quick" && !(s && s.quick > 0 && s.quick >= s.sit / 2)) return false;
     if (f === "sit" && !(s && s.sit > 0 && s.sit >= s.quick / 2)) return false;
@@ -358,7 +390,7 @@ const ago = iso => {
 async function openSpot(id) {
   const p = spots.get(id); if (!p) return;
   const s = scores[id] || { n: 0 };
-  const pub = p.kind === "public" || p.kind === "portable";
+  const pub = isPub(p);
   const fav = favs.has(id);
   const tags = [
     `<span class="tag gr">${esc(KIND[p.kind] || "Washroom")}</span>`,
@@ -424,7 +456,7 @@ function wireSegs(root, state) {
 const five = [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]];
 
 function rateForm(p) {
-  const pub = p.kind === "public" || p.kind === "portable";
+  const pub = isPub(p);
   const st = {};
   openSheet(`
     <div class="shead"><h2>Rate ${esc(p.name)}</h2><button class="x" data-close aria-label="Close">×</button></div>

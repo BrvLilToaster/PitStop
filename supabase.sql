@@ -5,13 +5,13 @@ create table if not exists spots (
   name        text not null check (char_length(name) between 1 and 80),
   lat         double precision not null check (lat between -90 and 90),
   lng         double precision not null check (lng between -180 and 180),
-  kind        text not null check (kind in ('public','business','portable')),
+  kind        text not null check (kind in ('public','business','portable','library')),
   access      text not null check (access in ('open','ask','customers','code')),
   access_note text check (char_length(access_note) <= 140),
   hours       text check (char_length(hours) <= 60),
   truck       boolean not null default false,
   boots       boolean not null default false,
-  source      text not null default 'user' check (source in ('user','osm')),
+  source      text not null default 'user' check (source in ('user','osm','city')),
   created_at  timestamptz not null default now()
 );
 create index if not exists spots_lat_lng on spots (lat, lng);
@@ -36,6 +36,11 @@ alter table ratings add constraint ratings_tags_ok
   check (tags <@ array['peaceful','view','design','backcountry']::text[]);
 -- To make a spot a "Pit Stop pick", type a short blurb in this column
 -- in Supabase -> Table Editor -> spots. Clear it to un-feature the spot.
+-- Allow library spots and spots from city open data (for databases made with an older version).
+alter table spots drop constraint if exists spots_kind_check;
+alter table spots add constraint spots_kind_check check (kind in ('public','business','portable','library'));
+alter table spots drop constraint if exists spots_source_check;
+alter table spots add constraint spots_source_check check (source in ('user','osm','city'));
 alter table spots add column if not exists details text check (char_length(details) <= 140);
 alter table spots add column if not exists featured text check (char_length(featured) <= 200);
 

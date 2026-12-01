@@ -13,6 +13,7 @@ New users see a short code of conduct (leave it clean, mind the mud, ask first a
 
 ## Where the washrooms come from
 - **City of Vancouver open data:** all public park field houses, park washrooms, Portland Loos, automated toilets and community centres, loaded live from the city's [public washrooms dataset](https://opendata.vancouver.ca/explore/dataset/public-washrooms/) (Open Government Licence – Vancouver, credited on the map). Staff-only and events-only washrooms are left out.
+- **Vancouver Public Library branches:** loaded live from the city's [libraries dataset](https://opendata.vancouver.ca/explore/dataset/libraries/). Washrooms are open to anyone during library hours.
 - **OpenStreetMap:** public toilets everywhere else. Any that duplicate a city entry are hidden.
 - **Starter spots and crew spots:** see below.
 
