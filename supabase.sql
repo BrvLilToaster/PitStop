@@ -36,6 +36,7 @@ alter table ratings add constraint ratings_tags_ok
   check (tags <@ array['peaceful','view','design','backcountry']::text[]);
 -- To make a spot a "Pit Stop pick", type a short blurb in this column
 -- in Supabase -> Table Editor -> spots. Clear it to un-feature the spot.
+alter table spots add column if not exists details text check (char_length(details) <= 140);
 alter table spots add column if not exists featured text check (char_length(featured) <= 200);
 
 drop view if exists spot_board;

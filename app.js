@@ -99,7 +99,7 @@ function supaStore(sb) {
       return data;
     },
     async saveSpot(p, onlyIfNew) {
-      const row = { id: p.id, name: p.name, lat: p.lat, lng: p.lng, kind: p.kind, access: p.access, access_note: p.access_note || null, hours: p.hours || null, truck: !!p.truck, boots: !!p.boots, source: p.source };
+      const row = { id: p.id, name: p.name, lat: p.lat, lng: p.lng, kind: p.kind, access: p.access, details: p.details || null, access_note: p.access_note || null, hours: p.hours || null, truck: !!p.truck, boots: !!p.boots, source: p.source };
       const { error } = onlyIfNew
         ? await sb.from("spots").upsert(row, { onConflict: "id", ignoreDuplicates: true })
         : await sb.from("spots").insert(row);
@@ -326,6 +326,7 @@ async function openSpot(id) {
     ${top10.has(id) ? `<div class="rank"><span>#${top10.get(id)}</span>Ranked #${top10.get(id)} in this month's Top 10 for your #2</div>` : ""}
     ${p.featured ? `<div class="pick"><b>Pit Stop pick</b>${esc(p.featured)}</div>` : ""}
     <div class="tags">${tags}</div>
+    ${p.details ? `<p style="margin:4px 0">${esc(p.details)}</p>` : ""}
     ${p.access_note ? `<div class="muted">${esc(p.access_note)}</div>` : ""}
     ${p.hours ? `<div class="muted">Hours: ${esc(p.hours)}</div>` : ""}
     ${pub ? "" : `<div class="note">This is a private business doing us a favour. Ask first, buy something if you can, and leave it spotless.</div>`}
@@ -436,6 +437,8 @@ function addForm(lat, lng) {
       <input type="text" id="an" maxlength="80" placeholder="Tim Hortons on King George" required>
       <label class="f">What is it?</label>${seg("kind", [["public", "Public"], ["business", "Business"], ["portable", "Porta-potty"]], st.kind)}
       <label class="f">Can you get in?</label>${seg("access", [["open", "Anyone"], ["ask", "Ask nicely"], ["customers", "Customers"], ["code", "Code/key"]], st.access)}
+      <label class="f" for="adet">What's inside <span class="muted">(optional)</span></label>
+      <input type="text" id="adet" maxlength="140" placeholder="2 stalls, 2 urinals. Quiet, clean, good light.">
       <label class="f" for="anote">How to get in <span class="muted">(optional)</span></label>
       <input type="text" id="anote" maxlength="140" placeholder="Code is on the receipt. Key behind the counter.">
       <label class="f" for="ah">Hours <span class="muted">(optional)</span></label>
@@ -453,6 +456,7 @@ function addForm(lat, lng) {
     const p = {
       id: "u-" + uid(), source: "user", lat: +lat.toFixed(6), lng: +lng.toFixed(6), name: name.slice(0, 80),
       kind: st.kind, access: st.kind === "public" && st.access === "ask" ? "open" : st.access,
+      details: $("#adet").value.trim().slice(0, 140),
       access_note: $("#anote").value.trim().slice(0, 140), hours: $("#ah").value.trim().slice(0, 60),
       truck: $("#atr").checked, boots: $("#abo").checked
     };
@@ -524,6 +528,12 @@ async function goTo(id) {
   draw(); openSpot(id);
 }
 $("#featBtn").onclick = showFeatured;
+
+/* ---------- starter spots (seed.json) ---------- */
+fetch("seed.json").then(r => r.ok ? r.json() : []).then(list => {
+  for (const p of list) if (!spots.has(p.id)) spots.set(p.id, p);
+  draw();
+}).catch(() => {});
 
 /* ---------- go ---------- */
 refresh();

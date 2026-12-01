@@ -1,0 +1,16 @@
+[
+ {
+  "id": "seed-memorial-west-park",
+  "source": "user",
+  "name": "Memorial West Park (Dunbar Park)",
+  "lat": 49.24306,
+  "lng": -123.18530,
+  "kind": "public",
+  "access": "open",
+  "details": "2 stalls, 2 urinals. Quiet, peaceful spot in an old city-park-style building.",
+  "access_note": "",
+  "hours": "",
+  "truck": false,
+  "boots": false
+ }
+]

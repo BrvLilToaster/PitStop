@@ -11,6 +11,9 @@ New users see a short code of conduct (leave it clean, mind the mud, ask first a
 - **Monthly Top 10:** on the 1st of each month, a GitHub Action (`.github/workflows/top10.yml`) runs `scripts/build-top10.mjs`. It writes a fresh page to `top10/` with a rotating theme (overall, most serene, outhouses with a view, cool design), keeps past months as an archive, and updates `sitemap.xml`. Spots on the list get a "Ranked #N in this month's Top 10 for your #2" badge. Run it any time from the repo's **Actions** tab → Monthly Top 10 → **Run workflow**.
 - **Search engines:** once the site is live, add it to Google Search Console and submit `sitemap.xml`.
 
+## Starter spots
+`seed.json` holds spots built into the app, so everyone sees them even before anyone adds anything. Add more by copying an entry and giving it a new `id`.
+
 ## Put it online (free, about 5 minutes)
 1. Unzip the folder.
 2. Go to **app.netlify.com/drop** on a computer and drag the folder onto the page.
