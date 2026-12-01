@@ -141,6 +141,7 @@ function status(msg, ms = 1800) {
 
 /* OpenStreetMap public toilets via Overpass */
 const loaded = [];
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 async function loadOSM() {
   if (map.getZoom() < 12) { status("Zoom in to see washrooms"); return; }
   const b = map.getBounds().pad(0.25);
@@ -148,9 +149,14 @@ async function loadOSM() {
   const q = `[out:json][timeout:25];(node["amenity"="toilets"](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()});way["amenity"="toilets"](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()}););out center 400;`;
   status("Finding public washrooms…", 0);
   try {
-    const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-    if (!res.ok) throw new Error(res.status);
-    const js = await res.json();
+    let js = null;
+    for (const url of OVERPASS) {
+      try {
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(20000) });
+        if (res.ok) { js = await res.json(); break; }
+      } catch {}
+    }
+    if (!js) throw new Error("all overpass servers failed");
     for (const el of js.elements) {
       const t = el.tags || {};
       if (t.access === "private" || t.access === "no") continue;
