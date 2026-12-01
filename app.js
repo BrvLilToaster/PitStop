@@ -131,6 +131,7 @@ const start = CFG.START || { lat: 49.2827, lng: -123.1207, zoom: 14 };
 const last = ls.get("ps_view", null);
 const map = L.map("map", { zoomControl: false }).setView(last ? [last.lat, last.lng] : [start.lat, start.lng], last ? last.zoom : start.zoom);
 L.control.zoom({ position: "topleft" }).addTo(map);
+map.attributionControl.addAttribution('Washrooms: <a href="https://opendata.vancouver.ca/explore/dataset/public-washrooms/">City of Vancouver</a> (OGL-Vancouver)');
 function osmTiles() {
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, subdomains: "abc",
@@ -186,6 +187,7 @@ async function loadOSM() {
       if (t.access === "private" || t.access === "no") continue;
       const id = `osm-${el.type}-${el.id}`;
       if (spots.has(id) && spots.get(id).source !== "osm") continue;
+      if ([...spots.values()].some(p => p.source !== "osm" && near(p, { lat: el.lat ?? el.center?.lat, lng: el.lon ?? el.center?.lon }, 40))) continue;
       const cust = t.access === "customers";
       spots.set(id, {
         id, source: "osm",
@@ -202,6 +204,45 @@ async function loadOSM() {
   } catch (e) {
     status("Couldn't reach OpenStreetMap — showing crew spots only", 3000);
   }
+}
+
+/* City of Vancouver open data: every Park Board and city public washroom */
+const VAN_URL = "https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/public-washrooms/exports/json?select=park_name,type,location,summer_hours,winter_hours,wheelchair_access,note,geo_point_2d";
+const VAN_TYPES = {
+  "Park - Field House": "Park field house", "Park - Public Washroom": "Park washroom", "Park - Portland Loo": "Portland Loo",
+  "Community Center": "Community centre", "LargeAPT": "Automated toilet", "SmallAPT": "Automated toilet",
+  "ComfortStation": "Comfort station", "Compostable": "Compostable toilet", "Park - Golf": "Golf course clubhouse"
+};
+const near = (a, b, m) => Math.abs(a.lat - b.lat) < m / 111000 && Math.abs(a.lng - b.lng) < m / 73000;
+let cityLoaded = false;
+async function loadCity() {
+  if (cityLoaded) return;
+  try {
+    const res = await fetch(VAN_URL, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) return;
+    const rows = await res.json();
+    cityLoaded = true;
+    for (const r of rows) {
+      const g = r.geo_point_2d, t = r.type || "";
+      if (!g || t === "Staff" || /events only/i.test(t)) continue;
+      const spot = { lat: g.lat, lng: g.lon };
+      if ([...spots.values()].some(p => p.source !== "osm" && near(p, spot, 40))) continue;
+      const label = VAN_TYPES[t] || "Public washroom";
+      const cc = t === "Community Center", golf = t === "Park - Golf";
+      const hrs = (r.summer_hours || "") === (r.winter_hours || "") ? (r.summer_hours || "")
+        : [r.summer_hours && "Summer " + r.summer_hours, r.winter_hours && "Winter " + r.winter_hours].filter(Boolean).join(" · ");
+      const id = `van-${g.lat.toFixed(5)}_${g.lon.toFixed(5)}`;
+      spots.set(id, {
+        id, source: "city", ...spot,
+        name: cc ? `${r.park_name || r.location} Community Centre` : (r.park_name || r.location || "Public washroom"),
+        kind: "public", access: golf ? "ask" : "open",
+        details: [label, !cc && r.park_name && r.location ? r.location : "", /maintained by/i.test(r.note || "") ? "" : r.note].filter(Boolean).join(" · "),
+        access_note: [cc ? "Inside the community centre" : "", r.wheelchair_access === "Yes" ? "Wheelchair accessible" : ""].filter(Boolean).join(" · "),
+        hours: hrs.replace(/^as per CC operating hours$/i, "Community centre hours"), truck: false, boots: false
+      });
+      for (const [k, p] of spots) if (p.source === "osm" && near(p, spot, 40)) spots.delete(k);
+    }
+  } catch {}
 }
 
 async function loadCommunity() {
@@ -254,10 +295,15 @@ function draw() {
   }
 }
 
+const seedReady = fetch("seed.json").then(r => r.ok ? r.json() : []).then(list => {
+  for (const p of list) if (!spots.has(p.id)) spots.set(p.id, p);
+}).catch(() => {});
+
 let busy = false, again = false;
 async function refresh() {
   if (busy) { again = true; return; }
   busy = true;
+  await seedReady; await loadCity(); draw();
   await loadOSM(); draw();
   await loadCommunity(); draw();
   busy = false;
@@ -319,7 +365,8 @@ async function openSpot(id) {
     p.truck ? `<span class="tag">Truck parking</span>` : "",
     p.boots ? `<span class="tag">Work boots OK</span>` : "",
     ...Object.keys(TAGS).filter(k => s[k]).map(k => `<span class="tag">${TAGS[k]} ×${s[k]}</span>`),
-    p.source === "osm" ? `<span class="tag">From OpenStreetMap</span>` : ""
+    p.source === "osm" ? `<span class="tag">From OpenStreetMap</span>` : "",
+    p.source === "city" ? `<span class="tag">City of Vancouver data</span>` : ""
   ].join("");
   openSheet(`
     <div class="shead"><h2>${esc(p.name)}</h2><button class="x" data-close aria-label="Close">×</button></div>
@@ -529,11 +576,7 @@ async function goTo(id) {
 }
 $("#featBtn").onclick = showFeatured;
 
-/* ---------- starter spots (seed.json) ---------- */
-fetch("seed.json").then(r => r.ok ? r.json() : []).then(list => {
-  for (const p of list) if (!spots.has(p.id)) spots.set(p.id, p);
-  draw();
-}).catch(() => {});
+
 
 /* ---------- go ---------- */
 refresh();

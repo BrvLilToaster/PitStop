@@ -11,6 +11,11 @@ New users see a short code of conduct (leave it clean, mind the mud, ask first a
 - **Monthly Top 10:** on the 1st of each month, a GitHub Action (`.github/workflows/top10.yml`) runs `scripts/build-top10.mjs`. It writes a fresh page to `top10/` with a rotating theme (overall, most serene, outhouses with a view, cool design), keeps past months as an archive, and updates `sitemap.xml`. Spots on the list get a "Ranked #N in this month's Top 10 for your #2" badge. Run it any time from the repo's **Actions** tab → Monthly Top 10 → **Run workflow**.
 - **Search engines:** once the site is live, add it to Google Search Console and submit `sitemap.xml`.
 
+## Where the washrooms come from
+- **City of Vancouver open data:** all public park field houses, park washrooms, Portland Loos, automated toilets and community centres, loaded live from the city's [public washrooms dataset](https://opendata.vancouver.ca/explore/dataset/public-washrooms/) (Open Government Licence – Vancouver, credited on the map). Staff-only and events-only washrooms are left out.
+- **OpenStreetMap:** public toilets everywhere else. Any that duplicate a city entry are hidden.
+- **Starter spots and crew spots:** see below.
+
 ## Starter spots
 `seed.json` holds spots built into the app, so everyone sees them even before anyone adds anything. Add more by copying an entry and giving it a new `id`.
 
